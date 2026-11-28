@@ -189,6 +189,19 @@ describe('single Y axis', () => {
     expect(spec.series[1]?.points[1]?.y).toBeCloseTo(120);
   });
 
+  it('refuses to rebase a series whose first observation is zero', () => {
+    const zero: CrSeries = {
+      ...ead,
+      points: [
+        ['1Y', 0],
+        ['2Y', 10],
+      ],
+    };
+    expect(ruleCode(() => lineChartSpec(line([zero], { rebase100: true })))).toBe(
+      'chart.zero_rebase_base',
+    );
+  });
+
   it('refuses limit lines on a rebased chart', () => {
     expect(
       ruleCode(() =>

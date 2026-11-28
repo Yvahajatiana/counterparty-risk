@@ -144,8 +144,15 @@ interface CartesianInput extends CommonChartInput {
   readonly positional?: boolean;
 }
 
+/** Base 100 = first observation of the series; a zero first observation cannot be an index base. */
 function rebase(points: readonly (number | null)[]): (number | null)[] {
-  const first = points.find((y) => y != null && y !== 0);
+  const first = points.find((y) => y != null);
+  if (first === 0) {
+    throw new ChartRuleError(
+      'chart.zero_rebase_base',
+      'A rebased series cannot start at zero: the base 100 would be undefined.',
+    );
+  }
   return points.map((y) => (y == null || first == null ? null : (y / first) * 100));
 }
 
