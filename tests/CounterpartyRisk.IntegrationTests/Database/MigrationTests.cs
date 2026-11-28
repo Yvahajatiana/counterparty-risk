@@ -129,9 +129,12 @@ public sealed partial class MigrationTests(PostgresFixture db)
         var secret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
         await using (var admin = await db.OpenAsync("postgres"))
         {
-            await using var create = new NpgsqlCommand(
-                $"CREATE ROLE ccr_dba LOGIN CREATEROLE PASSWORD '{secret}'; CREATE DATABASE ccr_dba OWNER ccr_dba;", admin);
-            await create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            // CREATE DATABASE cannot share a command with another statement.
+            foreach (var sql in new[] { $"CREATE ROLE ccr_dba LOGIN CREATEROLE PASSWORD '{secret}'", "CREATE DATABASE ccr_dba OWNER ccr_dba" })
+            {
+                await using var create = new NpgsqlCommand(sql, admin);
+                await create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
             foreach (var role in PostgresFixture.LoginRoles.Append("cr_owner"))
             {
                 await using var grant = new NpgsqlCommand($"GRANT {role} TO ccr_dba WITH ADMIN OPTION, INHERIT FALSE, SET FALSE", admin);
