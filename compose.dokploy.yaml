@@ -1,6 +1,6 @@
 # Production-like demo stack deployed by Dokploy (#99). Dokploy NEVER builds: the image is built,
 # scanned and pushed to GHCR by .github/workflows/release.yml, then pulled here.
-# Routing and TLS: Dokploy adds the Traefik labels and network from its Domains tab (no published port).
+# Routing and TLS: Traefik labels below, host given by CCR_HOST in the Dokploy Environment tab (no published port).
 # Rollback: set BFF_IMAGE_TAG=sha-<commit> in the Dokploy Environment tab and redeploy (see docs/deployment.md).
 # No container_name: it breaks Dokploy logs and metrics.
 
@@ -15,6 +15,24 @@ services:
     # Reachable by Traefik only, never published on the host
     expose:
       - "8080"
+    networks:
+      - default
+      - dokploy-network
+    # Same routing pattern as the other stacks of this Dokploy server: HTTP redirected to HTTPS,
+    # certificate from the "letsencrypt" resolver. No domain in the Dokploy Domains tab (it would
+    # add a second router for the same host).
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.ccr-demo-web.rule=Host(`${CCR_HOST:?set CCR_HOST}`)
+      - traefik.http.routers.ccr-demo-web.entrypoints=web
+      - traefik.http.routers.ccr-demo-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.ccr-demo-web.service=ccr-demo
+      - traefik.http.routers.ccr-demo.rule=Host(`${CCR_HOST:?set CCR_HOST}`)
+      - traefik.http.routers.ccr-demo.entrypoints=websecure
+      - traefik.http.routers.ccr-demo.tls.certresolver=letsencrypt
+      - traefik.http.routers.ccr-demo.service=ccr-demo
+      - traefik.http.services.ccr-demo.loadbalancer.server.port=8080
     read_only: true
     tmpfs:
       - /tmp
@@ -25,3 +43,7 @@ services:
     mem_limit: 512m
     pids_limit: 256
     restart: unless-stopped
+
+networks:
+  dokploy-network:
+    external: true
