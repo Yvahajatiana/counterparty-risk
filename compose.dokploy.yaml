@@ -11,7 +11,11 @@ services:
     pull_policy: always
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      # Public portfolio demo: anonymous, synthetic data only, no identity provider and no Api
+      # (refused at startup without UseMockData). AllowedHosts is mandatory outside Development.
       Bff__UseMockData: "true"
+      Bff__DemoMode: "true"
+      AllowedHosts: ${CCR_HOST:?set CCR_HOST}
     # Reachable by Traefik only, never published on the host
     expose:
       - "8080"

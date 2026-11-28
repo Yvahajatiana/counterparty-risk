@@ -28,6 +28,8 @@ internal static class ApiSecurityExtensions
                 "Authentication:Authority must be an absolute HTTPS URL (HTTP is accepted in Development only).")
             .Validate(o => o.RequireMultiFactor || builder.Environment.IsDevelopment(),
                 "Authentication:RequireMultiFactor can be disabled in Development only.")
+            .Validate(o => !o.RequireMultiFactor || o.MultiFactorAcrValues.Any(v => !string.IsNullOrWhiteSpace(v)),
+                "Authentication:MultiFactorAcrValues must list at least one acr when RequireMultiFactor is on (every token would be refused).")
             .ValidateOnStart();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

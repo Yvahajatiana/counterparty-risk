@@ -32,6 +32,8 @@ internal sealed partial class ServerSideTicketStore(
     private const string SessionIndexPrefix = "ccr:session:sid:";
     private const int KeyBytes = 32;
 
+    private static readonly string[] TokenNames = ["access_token", "refresh_token", "id_token", "expires_at"];
+
     private readonly IDataProtector _protector = dataProtection.CreateProtector("CounterpartyRisk.Bff.SessionTicket.v1");
 
     public async Task<string> StoreAsync(AuthenticationTicket ticket) => await StoreAsync(ticket, CancellationToken.None).ConfigureAwait(false);
@@ -65,11 +67,40 @@ internal sealed partial class ServerSideTicketStore(
 
     public Task RenewAsync(string key, AuthenticationTicket ticket) => RenewAsync(key, ticket, CancellationToken.None);
 
-    public Task RenewAsync(string key, AuthenticationTicket ticket, CancellationToken cancellationToken)
+    public async Task RenewAsync(string key, AuthenticationTicket ticket, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ticket);
-        return IsWellFormedKey(key) ? WriteAsync(key, ticket, cancellationToken) : Task.CompletedTask;
+        if (!IsWellFormedKey(key))
+        {
+            return;
+        }
+
+        // A slow request that loaded the ticket before a token refresh renews it after: its tokens are
+        // older and their refresh token is already rotated. Tokens never move backwards.
+        if (await RetrieveAsync(key, cancellationToken).ConfigureAwait(false) is { } stored
+            && ExpiresAt(stored.Properties) is { } storedExpiry
+            && (ExpiresAt(ticket.Properties) is not { } incomingExpiry || storedExpiry > incomingExpiry))
+        {
+            foreach (var name in TokenNames)
+            {
+                if (stored.Properties.GetTokenValue(name) is { } value)
+                {
+                    ticket.Properties.UpdateTokenValue(name, value);
+                }
+            }
+        }
+
+        await WriteAsync(key, ticket, cancellationToken).ConfigureAwait(false);
     }
+
+    private static DateTimeOffset? ExpiresAt(AuthenticationProperties properties) =>
+        DateTimeOffset.TryParse(
+            properties.GetTokenValue("expires_at"),
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind,
+            out var value)
+            ? value
+            : null;
 
     public Task<AuthenticationTicket?> RetrieveAsync(string key) => RetrieveAsync(key, CancellationToken.None);
 

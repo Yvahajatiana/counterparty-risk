@@ -267,7 +267,8 @@ public sealed class FakeIdentityProvider : HttpMessageHandler
 
         if (request.RequestUri!.ToString() == BffFactory.TokenEndpoint)
         {
-            var reused = form.TryGetValue("refresh_token", out var presented) && !_usedRefreshTokens.TryAdd(presented, true);
+            // A refused call (rate limit, server error) does not consume the refresh token, like Keycloak.
+            var reused = TokenStatus == HttpStatusCode.OK && form.TryGetValue("refresh_token", out var presented) && !_usedRefreshTokens.TryAdd(presented, true);
             if (TokenStatus != HttpStatusCode.OK || reused)
             {
                 return new HttpResponseMessage(TokenStatus) { Content = new StringContent("""{"error":"invalid_grant"}""", Encoding.UTF8, "application/json") };

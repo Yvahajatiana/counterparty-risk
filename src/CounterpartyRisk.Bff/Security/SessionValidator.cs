@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -27,7 +28,10 @@ internal sealed partial class SessionValidator(
     ILogger<SessionValidator> logger)
 {
     private readonly KeyedLock _locks = new();
-    private readonly ConcurrentDictionary<string, SessionTokens> _refreshed = new(StringComparer.Ordinal);
+    // Latest rotated tokens per session, kept for the idle timeout: a request that refreshed but whose
+    // response never reached the ticket store (aborted, or overwritten by an older request) must not
+    // leave the session with an already-rotated refresh token.
+    private readonly ConcurrentDictionary<string, (SessionTokens Tokens, DateTimeOffset At)> _refreshed = new(StringComparer.Ordinal);
 
     private enum RefreshOutcome
     {
@@ -70,18 +74,21 @@ internal sealed partial class SessionValidator(
         using (await _locks.AcquireAsync(sessionId, context.HttpContext.RequestAborted).ConfigureAwait(false))
         {
             now = timeProvider.GetUtcNow();
-            PruneExpired(now);
-            if (_refreshed.TryGetValue(sessionId, out var latest) && latest.IsFresh(now, settings.RefreshMargin))
+            PruneExpired(now, settings.IdleTimeout);
+            var latest = _refreshed.TryGetValue(sessionId, out var entry) ? entry.Tokens : null;
+            if (latest is not null && latest.IsFresh(now, settings.RefreshMargin))
             {
                 // Another request of this session refreshed meanwhile: reuse its rotated tokens.
                 (outcome, tokens) = (RefreshOutcome.Refreshed, latest);
             }
             else
             {
-                (outcome, tokens) = await RefreshAsync(current.RefreshToken, now, context.HttpContext.RequestAborted).ConfigureAwait(false);
+                // The ticket may still hold a refresh token that was already rotated: use the newest one.
+                var refreshToken = latest is not null && latest.IsNewerThan(current) ? latest.RefreshToken : current.RefreshToken;
+                (outcome, tokens) = await RefreshAsync(refreshToken, now, context.HttpContext.RequestAborted).ConfigureAwait(false);
                 if (outcome == RefreshOutcome.Refreshed)
                 {
-                    _refreshed[sessionId] = tokens!;
+                    _refreshed[sessionId] = (tokens!, now);
                 }
             }
         }
@@ -133,12 +140,14 @@ internal sealed partial class SessionValidator(
                 }),
             };
             using var response = await oidc.Backchannel.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if ((int)response.StatusCode is >= 400 and < 500)
+            // Only invalid_grant (400) and invalid_client (401) end the session. 408, 429, a proxy page or any
+            // other answer is transient: the session is kept (fail closed for this request only).
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
             {
                 return (RefreshOutcome.Rejected, null);
             }
 
-            if (!response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "application/json")
             {
                 return (RefreshOutcome.Unavailable, null);
             }
@@ -170,7 +179,8 @@ internal sealed partial class SessionValidator(
         }
         catch (System.Text.Json.JsonException)
         {
-            return (RefreshOutcome.Rejected, null);
+            // Malformed body behind a 200: not a decision of the identity provider.
+            return (RefreshOutcome.Unavailable, null);
         }
         catch (InvalidOperationException)
         {
@@ -179,11 +189,11 @@ internal sealed partial class SessionValidator(
         }
     }
 
-    private void PruneExpired(DateTimeOffset now)
+    private void PruneExpired(DateTimeOffset now, TimeSpan idleTimeout)
     {
         foreach (var entry in _refreshed)
         {
-            if (!entry.Value.IsValid(now))
+            if (now - entry.Value.At > idleTimeout)
             {
                 _refreshed.TryRemove(entry);
             }
@@ -225,6 +235,10 @@ internal sealed partial class SessionValidator(
 
         public bool IsValid(DateTimeOffset now) =>
             !string.IsNullOrEmpty(AccessToken) && ExpiresAt is { } expires && expires > now;
+
+        /// <summary>Tokens issued after <paramref name="other"/> (later access token expiry).</summary>
+        public bool IsNewerThan(SessionTokens other) =>
+            ExpiresAt is { } mine && (other.ExpiresAt is not { } theirs || mine > theirs);
 
         public void ApplyTo(AuthenticationProperties properties)
         {

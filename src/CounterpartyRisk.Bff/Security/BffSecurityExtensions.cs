@@ -36,8 +36,12 @@ internal static class BffSecurityExtensions
                 "Authentication:ClientSecret is missing, too short or a placeholder.")
             .Validate(o => o.RequireMultiFactor || environment.IsDevelopment(),
                 "Authentication:RequireMultiFactor can be disabled in Development only.")
+            .Validate(o => !o.RequireMultiFactor || o.MultiFactorAcrValues.Any(v => !string.IsNullOrWhiteSpace(v)),
+                "Authentication:MultiFactorAcrValues must list at least one acr when RequireMultiFactor is on (every login would be refused).")
             .Validate(o => o.IdleTimeout > TimeSpan.Zero && o.IdleTimeout <= o.AbsoluteLifetime,
                 "Authentication:IdleTimeout must be positive and not exceed AbsoluteLifetime.")
+            .Validate(o => o.RefreshMargin > TimeSpan.Zero && o.RefreshMargin < o.IdleTimeout,
+                "Authentication:RefreshMargin must be positive and below IdleTimeout.")
             .ValidateOnStart();
 
         AddDataProtection(builder);

@@ -1,4 +1,4 @@
-import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
@@ -9,6 +9,7 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideHighcharts } from 'highcharts-angular';
 import { routes } from './app.routes';
+import { csrfInterceptor } from './core/api/csrf.interceptor';
 import { ThemeService } from './core/theme/theme.service';
 
 export const appConfig: ApplicationConfig = {
@@ -16,7 +17,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withFetch()),
+    provideHttpClient(withFetch(), withInterceptors([csrfInterceptor])),
     // Loaded lazily with the first chart: core, waterfall series (more) and the accessibility module.
     provideHighcharts({
       instance: () => import('highcharts/esm/highcharts').then((m) => m.default),

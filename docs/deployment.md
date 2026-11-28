@@ -57,7 +57,12 @@ gh attestation verify oci://ghcr.io/yvahajatiana/counterparty-risk-bff:main --re
 ```
 
 ## Security notes
-- The demo has **no authentication** yet (Keycloak lands later): it is public once a domain is set.
-  Until then restrict access (Traefik basic auth or IP allow-list middleware, or a VPN).
+- The public demo is **intentionally anonymous** (portfolio): `Bff__DemoMode=true` serves the synthetic
+  dashboard without identity provider, session or Api proxy. The BFF refuses to start in demo mode unless
+  `Bff__UseMockData=true`, so real data can never be exposed this way. `X-CSRF: 1` stays mandatory on
+  `/api/**` (sent by the SPA). `AllowedHosts` is set from `CCR_HOST`.
+- Authenticated deployment (Keycloak, #9): drop `Bff__DemoMode` and set the OIDC settings, plus
+  `Bff__TrustedProxies__Networks__0=<Traefik network CIDR>` so that the OIDC redirect URI is built in
+  HTTPS behind the TLS-terminating proxy. Without it `X-Forwarded-*` headers are ignored.
 - Health endpoints are not exposed outside Development (BFF is the only public entry point).
 - Secrets for the Api/PostgreSQL/Keycloak stages go in the Dokploy Environment tab, never in the repo.

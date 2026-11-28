@@ -278,6 +278,21 @@ public sealed class BffSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task Rate_limited_refresh_keeps_the_session()
+    {
+        _factory.IdentityProvider.TokenStatus = HttpStatusCode.TooManyRequests;
+        var jar = await SignIn(expiresInSeconds: 30);
+
+        // The access token is still valid: the request goes through and the session survives the 429.
+        using var first = await Send(HttpMethod.Get, "/api/v1/widgets/w1", jar, csrf: true);
+        _factory.IdentityProvider.TokenStatus = HttpStatusCode.OK;
+        using var second = await Send(HttpMethod.Get, "/bff/user", jar, csrf: true);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.OK);
+        second.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Idle_session_expires_after_30_minutes()
     {
         var jar = await SignIn(expiresInSeconds: 86400);
