@@ -135,6 +135,11 @@ describe('DataGrid', () => {
     const csv = api.getDataAsCsv(safeCsvParams('limits.csv')) ?? '';
     expect(csv).toContain(`"'=HYPERLINK(""http://evil.invalid"",""x"")"`);
     expect(csv).toContain('"12300000"');
+    // Raw values: numeric headers keep their label and state the unit.
+    const headers = csv.split(/\r?\n/)[0];
+    expect(headers).toContain('"Counterparty"');
+    expect(headers).toContain('"Exposure (amount in units, not millions)"');
+    expect(headers).toContain('"Utilisation (ratio, 1 = 100 %)"');
   });
 
   it('exports CSV in the browser in mock mode and disables Excel', async () => {

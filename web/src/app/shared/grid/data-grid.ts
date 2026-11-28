@@ -84,7 +84,7 @@ export function safeCsvParams(fileName: string): CsvExportParams {
       const def = p.column.getColDef();
       const header = def.headerName ?? p.column.getColId();
       const unit = typeof def.type === 'string' ? CSV_UNITS[def.type] : undefined;
-      return neutralizeCsvCell(unit ? ` ()` : header);
+      return neutralizeCsvCell(unit ? `${header} (${unit})` : header);
     },
   };
 }
