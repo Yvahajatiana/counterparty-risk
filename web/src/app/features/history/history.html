@@ -31,14 +31,30 @@
   </div>
   @if (variation(); as v) {
     <p class="cr-text-muted cr-numeric">
-      Variation over the period: {{ v.amount }} EUR ({{ v.percent }})
+      Variation over the period: {{ v.amount }} {{ view()?.quality?.reportingCurrency }} ({{
+        v.percent
+      }})
     </p>
   }
-  @if (chart(); as options) {
-    <app-chart
-      [options]="options"
-      [height]="420"
-      label="Indicator history by as-of date, in EUR millions"
-    />
+  @if (view(); as d) {
+    @if (definition(); as definition) {
+      <app-line-chart
+        [currency]="d.quality.reportingCurrency"
+        [heading]="d.label + ' (' + d.quality.reportingCurrency + ' m)'"
+        [level]="definition.level"
+        [zoomX]="true"
+        [markers]="false"
+        xKind="date"
+        xTitle="As-of date"
+        [series]="series()"
+        [events]="events()"
+        [height]="420"
+        description="Indicator history by as-of date, in millions of the reporting currency, with method change annotations"
+      />
+    } @else {
+      <p role="alert" class="cr-chart-error">
+        Unknown indicator "{{ d.indicator }}": the chart is not displayed.
+      </p>
+    }
   }
 </section>

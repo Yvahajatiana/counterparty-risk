@@ -6,12 +6,16 @@
     <section class="cr-card" aria-labelledby="ccr">
       <h2 id="ccr" class="cr-section-title">CCR: from gross MtM to replacement cost</h2>
       <p class="cr-text-muted">
-        Derivatives and SFT. Gross notional {{ d.ccr.grossNotional | millions }} EUR (volume only,
-        not an exposure).
+        Derivatives and SFT. Gross notional {{ d.ccr.grossNotional | millions }}
+        {{ d.quality.reportingCurrency }} (volume only, not an exposure).
       </p>
-      @if (ccrChart(); as options) {
-        <app-chart [options]="options" label="CCR exposure waterfall, in EUR millions" />
-      }
+      <app-waterfall-chart
+        [currency]="d.quality.reportingCurrency"
+        [heading]="'CCR exposure (' + d.quality.reportingCurrency + ' m)'"
+        [level]="{ from: 'GrossBeforeCrm', to: 'AfterCollateral' }"
+        [steps]="ccrSteps()"
+        description="CCR exposure waterfall from gross positive MtM to replacement cost, in millions of the reporting currency"
+      />
     </section>
 
     <section class="cr-card" aria-labelledby="financing">
@@ -19,22 +23,28 @@
       <p class="cr-text-muted">
         Credit risk (CRR3 standardised approach, art. 111), shown separately from CCR. Total
         commitment
-        {{ d.financing.totalCommitment | millions }} EUR, undrawn
-        {{ d.financing.undrawn | millions }} EUR.
+        {{ d.financing.totalCommitment | millions }} {{ d.quality.reportingCurrency }}, undrawn
+        {{ d.financing.undrawn | millions }} {{ d.quality.reportingCurrency }}.
       </p>
-      @if (financingChart(); as options) {
-        <app-chart [options]="options" label="Financing exposure waterfall, in EUR millions" />
-      }
+      <app-waterfall-chart
+        [currency]="d.quality.reportingCurrency"
+        [heading]="'Financing exposure (' + d.quality.reportingCurrency + ' m)'"
+        [level]="{ from: 'Drawn', to: 'Ead' }"
+        [steps]="financingSteps()"
+        description="Financing exposure waterfall from drawn amount to EAD, in millions of the reporting currency"
+      />
     </section>
   </div>
 
-  <section class="cr-card mt-4" aria-labelledby="table">
-    <h2 id="table" class="cr-section-title">CCR exposure by counterparty (EUR)</h2>
+  <section class="cr-card mt-4" aria-label="CCR exposure by counterparty">
     <app-data-grid
+      [heading]="'CCR exposure by counterparty (' + d.quality.reportingCurrency + ' m)'"
+      [level]="{ from: 'GrossBeforeCrm', to: 'AfterCollateral' }"
       [rows]="d.rows"
       [columns]="columns"
       [getRowId]="rowId"
-      label="CCR exposure by counterparty"
+      [exportId]="{ widgetId: 'W2', tableId: 'current-exposure-by-counterparty' }"
+      [asOfDate]="d.quality.asOfDate"
     />
   </section>
 }
