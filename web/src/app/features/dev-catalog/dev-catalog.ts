@@ -94,6 +94,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Waterfall">
         <app-waterfall-chart
+          currency="EUR"
           heading="CCR exposure (EUR m)"
           [level]="{ from: 'GrossBeforeCrm', to: 'AfterCollateral' }"
           [steps]="steps"
@@ -101,6 +102,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Lines">
         <app-line-chart
+          currency="EUR"
           heading="EE and PFE by horizon (EUR m)"
           level="AfterCollateral"
           [series]="profile"
@@ -109,6 +111,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Rebased lines">
         <app-line-chart
+          currency="EUR"
           heading="EAD vs limit utilisation, rebased"
           level="Ead"
           xKind="date"
@@ -119,6 +122,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Stacked bars">
         <app-stacked-bar-chart
+          currency="EUR"
           heading="SA-CCR EAD by asset class (EUR m)"
           level="Ead"
           [series]="stacked"
@@ -126,6 +130,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Stacked bars 100 %">
         <app-stacked-bar-chart
+          currency="EUR"
           heading="Share of exposure under CSA"
           level="AfterCollateral"
           stacking="percent"
@@ -134,6 +139,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Grouped bars">
         <app-grouped-bar-chart
+          currency="EUR"
           heading="Collateral received vs posted (EUR m)"
           level="AfterCollateral"
           [series]="grouped"
@@ -141,8 +147,9 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Horizontal bars">
         <app-horizontal-bar-chart
+          currency="EUR"
           heading="Limit utilisation"
-          level="AfterCollateral"
+          level="NotAnExposure"
           family="Economic"
           seriesName="Utilisation"
           [items]="utilisation"
@@ -150,6 +157,7 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
       </section>
       <section class="cr-card" aria-label="Pareto">
         <app-pareto-chart
+          currency="EUR"
           heading="Top 10 counterparties by EAD"
           level="Ead"
           family="Regulatory"
@@ -158,7 +166,12 @@ const months = ['2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30', '2026-10
         />
       </section>
       <section class="cr-card" aria-label="Rule violation">
-        <app-line-chart heading="Rejected: PFE with EAD" level="Ead" [series]="mixed" />
+        <app-line-chart
+          currency="EUR"
+          heading="Rejected: PFE with EAD"
+          level="Ead"
+          [series]="mixed"
+        />
       </section>
     </div>
     <section class="cr-card mt-4" aria-label="Grid">
@@ -193,7 +206,7 @@ export class DevCatalog {
     { label: 'Netting benefit', value: -180e6, kind: 'delta', family: 'CurrentExposure' },
     { label: 'After netting', value: 0, kind: 'subtotal', family: 'CurrentExposure' },
     { label: 'Collateral received', value: -120e6, kind: 'delta', family: 'CurrentExposure' },
-    { label: 'Replacement cost', value: 0, kind: 'total', family: 'Regulatory' },
+    { label: 'Replacement cost', value: 0, kind: 'total', family: 'CurrentExposure' },
   ];
 
   protected readonly profile: CrSeries[] = [

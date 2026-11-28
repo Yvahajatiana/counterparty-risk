@@ -109,9 +109,55 @@ describe('no mixing of measure families', () => {
     ).toBe('chart.mixed_families');
   });
 
-  it('accepts current exposure with regulatory (gross MtM to RC) and accounting with regulatory', () => {
-    expect(() => lineChartSpec(line([{ ...pfe, family: 'CurrentExposure' }, ead]))).not.toThrow();
+  it('keeps current exposure apart from economic and regulatory measures', () => {
+    const rc: CrSeries = { ...pfe, id: 'rc', family: 'CurrentExposure' };
+    expect(ruleCode(() => lineChartSpec(line([rc, ead])))).toBe('chart.mixed_families');
+    expect(ruleCode(() => lineChartSpec(line([rc, pfe])))).toBe('chart.mixed_families');
+  });
+
+  it('accepts accounting with regulatory (drawn to EAD)', () => {
     expect(() => lineChartSpec(line([{ ...pfe, family: 'Accounting' }, ead]))).not.toThrow();
+  });
+
+  it('keeps one bar per item when two items share a label', () => {
+    const spec = horizontalBarChartSpec({
+      ...common,
+      level: 'NotAnExposure',
+      items: [
+        { label: 'Alpha SA', value: 0.5 },
+        { label: 'Alpha SA', value: 1.1 },
+      ],
+      family: 'Economic',
+      seriesName: 'Utilisation',
+      unit: 'percent',
+      thresholds: null,
+    });
+    expect(spec.categories).toEqual(['Alpha SA', 'Alpha SA']);
+    expect(spec.series[0]!.points.map((p) => p.y)).toEqual([0.5, 1.1]);
+  });
+
+  it('does not break a date series at the dates of another series', () => {
+    const a: CrSeries = {
+      ...pfe,
+      id: 'a',
+      points: [
+        ['2026-11-02', 1],
+        ['2026-11-04', 2],
+      ],
+    };
+    const b: CrSeries = {
+      ...pfe,
+      id: 'b',
+      points: [
+        ['2026-11-03', 3],
+        ['2026-11-04', null],
+      ],
+    };
+    const spec = lineChartSpec(line([a, b], { xKind: 'date' }));
+    expect(spec.series[0]!.points.map((p) => p.y)).toEqual([1, 2]);
+    // An explicit null stays a gap.
+    expect(spec.series[1]!.points.map((p) => p.y)).toEqual([3, null]);
+    expect(spec.table.rows.map((r) => r.length)).toEqual([3, 3, 3]);
   });
 
   it('refuses a published benchmark with recomputed figures', () => {
@@ -201,7 +247,7 @@ describe('chart specs', () => {
         { label: 'Netting', value: -200e6, kind: 'delta', family: 'CurrentExposure' },
         { label: 'After netting', value: 0, kind: 'subtotal', family: 'CurrentExposure' },
         { label: 'Collateral', value: -100e6, kind: 'delta', family: 'CurrentExposure' },
-        { label: 'RC', value: 0, kind: 'total', family: 'Regulatory' },
+        { label: 'RC', value: 0, kind: 'total', family: 'CurrentExposure' },
       ],
     });
     expect(spec.table.rows.map((r) => r[1])).toEqual([

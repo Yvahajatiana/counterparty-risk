@@ -32,6 +32,13 @@ export function assertNoMixedFamilies(items: readonly Classified[]): void {
       'Economic (EE/PFE) and regulatory (EAD/RWA) measures cannot be shown in the same chart.',
     );
   }
+  // Current exposure (MtM, netting, collateral, RC) is a family of its own (Expert CCR, #14).
+  if (families.has('CurrentExposure') && (families.has('Economic') || families.has('Regulatory'))) {
+    throw new ChartRuleError(
+      'chart.mixed_families',
+      'Current exposure (MtM to RC) cannot be shown with economic or regulatory measures.',
+    );
+  }
   const origins = new Set(items.map((item) => item.origin ?? 'Recomputed'));
   if (origins.size > 1) {
     throw new ChartRuleError(

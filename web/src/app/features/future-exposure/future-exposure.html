@@ -17,21 +17,23 @@
       </mat-form-field>
     </div>
     <p class="cr-text-muted cr-numeric">
-      EPE (1Y) {{ d.epe | millions }} EUR · Effective EPE (1Y) {{ d.effectiveEpe | millions }} EUR ·
-      PFE quantile {{ quantile() }}, all netting sets of the counterparty
+      EPE (1Y) {{ d.epe | millions }} {{ d.quality.reportingCurrency }} · Effective EPE (1Y)
+      {{ d.effectiveEpe | millions }} {{ d.quality.reportingCurrency }} · PFE quantile
+      {{ quantile() }}, all netting sets of the counterparty
     </p>
     <app-line-chart
-      heading="EE, PFE and ENE by projection horizon (EUR m)"
+      [currency]="d.quality.reportingCurrency"
+      [heading]="'EE, PFE and ENE by projection horizon (' + d.quality.reportingCurrency + ' m)'"
       level="AfterCollateral"
       [series]="profile()"
       xTitle="Projection horizon"
-      description="Economic exposure profile of the selected counterparty by projection horizon, in EUR millions"
+      description="Economic exposure profile of the selected counterparty by projection horizon, in millions of the reporting currency"
     />
   </section>
 
   <section class="cr-card mt-4" aria-label="Peak PFE by counterparty">
     <app-data-grid
-      heading="Peak PFE by counterparty (EUR m)"
+      [heading]="'Peak PFE by counterparty (' + d.quality.reportingCurrency + ' m)'"
       level="AfterCollateral"
       [rows]="d.peaks"
       [columns]="columns()"

@@ -97,7 +97,8 @@ export class KpiTileComponent {
       }
       const delta =
         unit === 'money'
-          ? formatDelta(previous === 0 ? 0 : (value - previous) / previous, formatPercent)
+          ? // Relative to |previous|: the sign of the change must not flip with a negative amount (CVA, MtM)
+            formatDelta(previous === 0 ? 0 : (value - previous) / Math.abs(previous), formatPercent)
           : formatDelta(value - previous, unit === 'percent' ? formatPercent : formatInteger);
       if (!delta) {
         continue;

@@ -65,13 +65,27 @@ const GRID_THEME = themeQuartz.withParams({
   accentColor: 'var(--cr-color-primary)',
 });
 
-/** Client CSV fallback (mock mode only): raw values, formula triggers neutralised. */
+/** Unit of the raw values exported by the CSV fallback, appended to the column header. */
+const CSV_UNITS: Partial<Record<string, string>> = {
+  money: 'amount in units, not millions',
+  percent: 'ratio, 1 = 100 %',
+  bps: 'bps',
+};
+
+/**
+ * Client CSV fallback (mock mode only): raw values, formula triggers neutralised. The grid shows
+ * scaled values (millions, percentages), so each numeric header states the unit of the raw value.
+ */
 export function safeCsvParams(fileName: string): CsvExportParams {
   return {
     fileName: safeFileName(fileName),
     processCellCallback: (p) => neutralizeCsvCell(p.value),
-    processHeaderCallback: (p) =>
-      neutralizeCsvCell(p.column.getColDef().headerName ?? p.column.getColId()),
+    processHeaderCallback: (p) => {
+      const def = p.column.getColDef();
+      const header = def.headerName ?? p.column.getColId();
+      const unit = typeof def.type === 'string' ? CSV_UNITS[def.type] : undefined;
+      return neutralizeCsvCell(unit ? ` ()` : header);
+    },
   };
 }
 

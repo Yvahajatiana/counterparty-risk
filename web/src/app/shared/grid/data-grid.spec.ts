@@ -177,6 +177,7 @@ describe('DataGrid', () => {
       defaultState: { sort: null },
     });
 
+    const timeout = vi.spyOn(window, 'setTimeout');
     screen.getByRole('button', { name: 'Export Excel' }).click();
     const request = TestBed.inject(HttpTestingController).expectOne('/api/v0/exports');
     expect(request.request.method).toBe('POST');
@@ -193,11 +194,16 @@ describe('DataGrid', () => {
     });
     request.flush(new Blob(['x']));
     await vi.waitFor(() => expect(click).toHaveBeenCalled());
-    // Clicked while attached to the document, removed afterwards, URL revoked asynchronously.
+    // Clicked while attached to the document, removed afterwards, URL revoked a minute later
+    // (Firefox and Safari read the blob after the click).
     expect((click.mock.contexts[0] as HTMLAnchorElement | undefined)?.isConnected).toBe(false);
     expect(attachedOnClick).toBe(true);
     expect(createUrl).toHaveBeenCalled();
-    await vi.waitFor(() => expect(revokeUrl).toHaveBeenCalledWith('blob:test'));
+    expect(revokeUrl).not.toHaveBeenCalled();
+    const revoke = timeout.mock.calls.find(([, delay]) => delay === 60_000)?.[0] as () => void;
+    revoke();
+    expect(revokeUrl).toHaveBeenCalledWith('blob:test');
+    timeout.mockRestore();
     vi.unstubAllGlobals();
     click.mockRestore();
   });

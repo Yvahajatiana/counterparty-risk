@@ -49,7 +49,8 @@ export abstract class ChartBase {
   /** Text read by screen readers (Highcharts accessibility module). */
   readonly description = input('');
   readonly height = input(320);
-  readonly currency = input('EUR');
+  /** Reporting currency of the amounts (DataQuality.reportingCurrency), never assumed. */
+  readonly currency = input.required<string>();
 
   protected readonly fullTitle = computed(() => titleWithLevel(this.heading(), this.level()));
 

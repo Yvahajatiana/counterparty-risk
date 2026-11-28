@@ -140,6 +140,8 @@ interface CartesianInput extends CommonChartInput {
   readonly events: readonly CrEventMarker[];
   readonly zoomX?: boolean;
   readonly markers?: boolean | null;
+  /** One category per point, in order, even with duplicate labels (ranking charts). */
+  readonly positional?: boolean;
 }
 
 function rebase(points: readonly (number | null)[]): (number | null)[] {
@@ -160,16 +162,21 @@ function cartesianSpec(input: CartesianInput): CartesianSpec {
   }
   const unit: ChartUnit = input.rebase100 ? 'index' : (units[0] ?? input.unit);
 
-  // X values in first-seen order across all series.
+  // X values in first-seen order across all series. Ranking charts (one item per bar) are
+  // positional: two items with the same label (homonymous counterparties) stay two bars.
   const xs: (string | number)[] = [];
   const seen = new Set<string | number>();
   const keyOf = (x: string) => (input.xKind === 'date' ? toDateMs(x) : x);
-  for (const s of input.series) {
-    for (const [x] of s.points) {
-      const key = keyOf(x);
-      if (!seen.has(key)) {
-        seen.add(key);
-        xs.push(key);
+  if (input.positional) {
+    xs.push(...(input.series[0]?.points.map(([x]) => x) ?? []));
+  } else {
+    for (const s of input.series) {
+      for (const [x] of s.points) {
+        const key = keyOf(x);
+        if (!seen.has(key)) {
+          seen.add(key);
+          xs.push(key);
+        }
       }
     }
   }
@@ -177,16 +184,31 @@ function cartesianSpec(input: CartesianInput): CartesianSpec {
     xs.sort((a, b) => (a as number) - (b as number));
   }
 
-  const series: SpecSeries[] = input.series.map((s) => {
+  // Value of each series at each X of the union, used by the data table and the category axis.
+  const columns = input.series.map((s) => {
+    if (input.positional) {
+      return s.points.map(([, y]) => y);
+    }
     const byX = new Map(s.points.map(([x, y]) => [keyOf(x), y] as const));
     const raw = xs.map((x) => byX.get(x) ?? null);
-    const values = input.rebase100 ? rebase(raw) : raw;
+    return input.rebase100 ? rebase(raw) : raw;
+  });
+
+  const series: SpecSeries[] = input.series.map((s, k) => {
+    const values = columns[k]!;
+    const own = new Set(s.points.map(([px]) => keyOf(px)));
+    // On a date axis a series keeps its own dates: a date missing from this series (other
+    // business-day calendar) is not drawn as a gap. Explicit null values stay gaps.
+    const points: SpecPoint[] =
+      input.xKind === 'date'
+        ? xs.flatMap((x, i) => (own.has(x) ? [{ x, y: values[i] ?? null }] : []))
+        : xs.map((x, i): SpecPoint => ({ x, y: values[i] ?? null }));
     return {
       id: s.id,
       name: s.name,
       mark: input.mark,
       dash: s.dash ?? 'solid',
-      points: xs.map((x, i): SpecPoint => ({ x, y: values[i] ?? null })),
+      points,
     };
   });
 
@@ -195,7 +217,7 @@ function cartesianSpec(input: CartesianInput): CartesianSpec {
     headers: [xHeader, ...series.map((s) => s.name)],
     rows: xs.map((x, i) => [
       typeof x === 'number' ? isoDateLabel(x) : x,
-      ...series.map((s) => formatValue(unit, s.points[i]?.y ?? null, input.currency)),
+      ...columns.map((values) => formatValue(unit, values[i] ?? null, input.currency)),
     ]),
   };
 
@@ -290,6 +312,7 @@ export function horizontalBarChartSpec(
     ],
     xKind: 'category',
     xTitle: '',
+    positional: true,
     mark: 'bar',
     stacking: 'none',
     rebase100: false,
@@ -354,6 +377,7 @@ export function paretoChartSpec(
     unit: 'percent',
     xKind: 'category',
     xTitle: '',
+    positional: true,
     mark: 'column',
     stacking: 'none',
     rebase100: false,

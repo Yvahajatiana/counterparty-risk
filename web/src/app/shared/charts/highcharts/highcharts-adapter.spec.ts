@@ -49,7 +49,7 @@ const specs: Record<string, ChartSpec> = {
     steps: [
       { label: MALICIOUS, value: 5e6, kind: 'start', family: 'CurrentExposure' },
       { label: 'Netting', value: -2e6, kind: 'delta', family: 'CurrentExposure' },
-      { label: 'RC', value: 0, kind: 'total', family: 'Regulatory' },
+      { label: 'RC', value: 0, kind: 'total', family: 'CurrentExposure' },
     ],
   }),
   stacked: stackedBarChartSpec({
@@ -146,11 +146,12 @@ describe('Highcharts waterfall', () => {
     const spec = waterfallSpec({
       ...common,
       steps: [
-        { label: 'Gross', value: 500e6, kind: 'start', family: 'CurrentExposure' },
-        { label: 'Netting', value: -200e6, kind: 'delta', family: 'CurrentExposure' },
-        { label: 'After netting', value: 0, kind: 'subtotal', family: 'CurrentExposure' },
-        { label: 'Collateral', value: -100e6, kind: 'delta', family: 'CurrentExposure' },
-        { label: 'After collateral', value: 0, kind: 'subtotal', family: 'CurrentExposure' },
+        // SA-CCR waterfall: RC SA-CCR and add-on are regulatory components (Expert CCR, #14).
+        { label: 'Gross', value: 500e6, kind: 'start', family: 'Regulatory' },
+        { label: 'Netting', value: -200e6, kind: 'delta', family: 'Regulatory' },
+        { label: 'After netting', value: 0, kind: 'subtotal', family: 'Regulatory' },
+        { label: 'Collateral', value: -100e6, kind: 'delta', family: 'Regulatory' },
+        { label: 'After collateral', value: 0, kind: 'subtotal', family: 'Regulatory' },
         { label: 'Add-on', value: 300e6, kind: 'delta', family: 'Regulatory' },
         { label: 'EAD', value: 0, kind: 'total', family: 'Regulatory' },
       ],

@@ -58,10 +58,15 @@ const FORBIDDEN_CHART_SYNTAX = [
   { selector: `Property[key.value='type'][value.value=${PIE_TYPES}]`, message: PIE_MESSAGE },
   { selector: 'ImportDeclaration[source.value=/variable-pie/]', message: PIE_MESSAGE },
   { selector: 'ImportExpression[source.value=/variable-pie/]', message: PIE_MESSAGE },
-  {
-    selector: "Property[key.name='yAxis'] > ArrayExpression.value",
+  ...[
+    "Property[key.name='yAxis'] > ArrayExpression.value",
+    "Property[key.value='yAxis'] > ArrayExpression.value",
+    "Property[key.name='yAxis'] > TSAsExpression.value > ArrayExpression",
+    "Property[key.value='yAxis'] > TSAsExpression.value > ArrayExpression",
+  ].map((selector) => ({
+    selector,
     message: 'A chart has a single Y axis (EDB): compare different units with rebase100.',
-  },
+  })),
 ];
 
 // Licences and wrappers (ADR-001 §6, conventions §5): Highcharts only behind the ChartAdapter,

@@ -49,4 +49,25 @@ describe('KpiTile', () => {
       'adverse',
     );
   });
+
+  it('keeps the direction of a change on a negative amount', async () => {
+    const { container } = await render(KpiTileComponent, {
+      inputs: {
+        label: 'Accounting CVA',
+        value: -12e6,
+        unit: 'money',
+        currency: 'EUR',
+        level: 'Valuation adjustment',
+        route: '/cva',
+        previousDay: -10e6,
+        higherIsWorse: true,
+      },
+      providers: [provideRouter([])],
+    });
+    // -10 m to -12 m is a fall of 20 %, not a rise.
+    expect(container.textContent).toContain('20');
+    expect(container.querySelector('[data-assessment]')?.getAttribute('data-assessment')).toBe(
+      'favourable',
+    );
+  });
 });

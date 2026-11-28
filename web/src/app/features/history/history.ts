@@ -36,10 +36,18 @@ const INDICATORS: readonly IndicatorDefinition[] = [
   {
     value: 'ReplacementCost',
     label: 'Replacement cost (after collateral)',
-    family: 'Regulatory',
+    family: 'CurrentExposure',
     level: 'AfterCollateral',
   },
 ];
+
+/** Family of each vision label sent by the API (HistoryResponse.vision). */
+const VISION_FAMILY: Readonly<Record<string, MeasureFamily>> = {
+  'Current exposure': 'CurrentExposure',
+  Economic: 'Economic',
+  Regulatory: 'Regulatory',
+  Accounting: 'Accounting',
+};
 
 /**
  * History: one indicator at a time: X = as-of date, Y = the indicator. History is recalculated at
@@ -83,12 +91,14 @@ export class History {
   });
 
   /**
-   * Family and level of the indicator returned by the API. An unknown indicator has none: the
-   * chart is not drawn rather than shown with a guessed exposure level.
+   * Family and level of the indicator returned by the API. An unknown indicator, or a vision
+   * that disagrees with the expected family, has none: the chart is not drawn rather than shown
+   * with a guessed family or exposure level.
    */
   protected readonly definition = computed(() => {
-    const indicator = this.view()?.indicator;
-    return INDICATORS.find((i) => i.value === indicator) ?? null;
+    const view = this.view();
+    const definition = INDICATORS.find((i) => i.value === view?.indicator) ?? null;
+    return definition && VISION_FAMILY[view!.vision] === definition.family ? definition : null;
   });
 
   protected readonly series = computed<CrSeries[]>(() => {

@@ -58,7 +58,7 @@ export class CurrentExposure {
         label: 'Replacement cost (after collateral)',
         value: 0,
         kind: 'total',
-        family: 'Regulatory',
+        family: 'CurrentExposure',
       },
     ];
   });

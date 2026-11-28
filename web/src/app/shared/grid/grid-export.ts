@@ -81,11 +81,11 @@ export class GridExportService {
     link.href = url;
     link.download = name;
     link.hidden = true;
-    // Attached for the click (some browsers ignore clicks on detached anchors); the URL is
-    // revoked once the download has started.
+    // Attached for the click (some browsers ignore clicks on detached anchors). The URL is
+    // revoked later: Firefox and Safari read the blob asynchronously after the click.
     this.document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 }
