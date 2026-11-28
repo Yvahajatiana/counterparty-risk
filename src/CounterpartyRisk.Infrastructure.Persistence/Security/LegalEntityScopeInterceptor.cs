@@ -20,6 +20,8 @@ public sealed class LegalEntityScopeInterceptor : DbTransactionInterceptor, ISav
     /// <summary>Constant statement; the scope is always passed as a parameter.</summary>
     internal const string SetScopeSql = "SELECT pg_catalog.set_config('app.legal_entity_ids', @scope, true)";
 
+    internal const string ReadScopeSql = "SELECT pg_catalog.current_setting('app.legal_entity_ids', true)";
+
     /// <summary>Upper bound of a scope, far above the number of entities of a bank.</summary>
     internal const int MaxLegalEntities = 1000;
 
@@ -101,8 +103,18 @@ public sealed class LegalEntityScopeInterceptor : DbTransactionInterceptor, ISav
         return result;
     }
 
+    // UseTransaction: the transaction may already carry the scope of another context. Replacing it
+    // would silently widen or narrow that context's view, so a different scope is refused.
     public override DbTransaction TransactionUsed(DbConnection connection, TransactionEventData eventData, DbTransaction result)
     {
+        using (var read = CreateReadCommand(connection, result))
+        {
+            if (!IsCompatible(read.ExecuteScalar() as string))
+            {
+                throw ScopeConflict();
+            }
+        }
+
         SetScope(connection, result);
         return result;
     }
@@ -113,6 +125,15 @@ public sealed class LegalEntityScopeInterceptor : DbTransactionInterceptor, ISav
         DbTransaction result,
         CancellationToken cancellationToken = default)
     {
+        var read = CreateReadCommand(connection, result);
+        await using (read.ConfigureAwait(false))
+        {
+            if (!IsCompatible(await read.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string))
+            {
+                throw ScopeConflict();
+            }
+        }
+
         await SetScopeAsync(connection, result, cancellationToken).ConfigureAwait(false);
         return result;
     }
@@ -194,7 +215,8 @@ public sealed class LegalEntityScopeInterceptor : DbTransactionInterceptor, ISav
             throw new InvalidOperationException(
                 "A command of a legal-entity-scoped DbContext must run inside a transaction "
                 + "(Database.InLegalEntityScopeAsync, SaveChanges or BeginTransaction): row-level security "
-                + "would otherwise silently read or change no row.");
+                + "would otherwise silently read or change no row. An ambient System.Transactions.TransactionScope "
+                + "is not supported: EF Core opens no transaction of its own there, so no scope is set.");
         }
     }
 
@@ -231,6 +253,24 @@ public sealed class LegalEntityScopeInterceptor : DbTransactionInterceptor, ISav
         {
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Unset (or empty) on a transaction opened outside EF Core, else the scope set earlier.</summary>
+    private bool IsCompatible(string? current) =>
+        string.IsNullOrEmpty(current) || string.Equals(current, Format(_scope.LegalEntityIds), StringComparison.Ordinal);
+
+    private static InvalidOperationException ScopeConflict() => new(
+        "This transaction already carries another legal entity scope: contexts with different scopes "
+        + "cannot share a transaction.");
+
+    private static DbCommand CreateReadCommand(DbConnection connection, DbTransaction transaction)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = ReadScopeSql;
+        return command;
     }
 
     private DbCommand CreateCommand(DbConnection connection, DbTransaction transaction)

@@ -81,6 +81,23 @@ public class LegalEntityScopeInterceptorTests
     }
 
     [Fact]
+    public async Task Reusing_a_transaction_that_carries_another_scope_is_refused()
+    {
+        await using var connection = new RecordingConnection();
+        await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        new LegalEntityScopeInterceptor(new FixedLegalEntityScope([EntityA])).TransactionStarted(connection, null!, transaction);
+        var other = new LegalEntityScopeInterceptor(new FixedLegalEntityScope([EntityA, EntityB]));
+
+        Should.Throw<InvalidOperationException>(() => other.TransactionUsed(connection, null!, transaction));
+        await Should.ThrowAsync<InvalidOperationException>(async () =>
+            await other.TransactionUsedAsync(connection, null!, transaction, TestContext.Current.CancellationToken));
+
+        // The first scope is untouched.
+        connection.CurrentScope.ShouldBe(EntityA.ToString());
+        new LegalEntityScopeInterceptor(new FixedLegalEntityScope([EntityA])).TransactionUsed(connection, null!, transaction);
+    }
+
+    [Fact]
     public void Invalid_scope_fails_before_any_command()
     {
         using var connection = new RecordingConnection();
@@ -160,6 +177,9 @@ public class LegalEntityScopeInterceptorTests
     {
         public List<DbCommand> Executed { get; } = [];
 
+        /// <summary>Value of app.legal_entity_ids, as read back by current_setting.</summary>
+        public string? CurrentScope { get; set; }
+
         [AllowNull]
         public override string ConnectionString { get; set; } = string.Empty;
 
@@ -230,10 +250,12 @@ public class LegalEntityScopeInterceptorTests
         public override int ExecuteNonQuery()
         {
             connection.Executed.Add(this);
+            connection.CurrentScope = (string?)Parameters.Cast<DbParameter>().Single().Value;
             return -1;
         }
 
-        public override object? ExecuteScalar() => throw new NotSupportedException();
+        public override object? ExecuteScalar() =>
+            CommandText == LegalEntityScopeInterceptor.ReadScopeSql ? connection.CurrentScope : throw new NotSupportedException();
 
         public override void Prepare()
         {

@@ -186,8 +186,9 @@ BEGIN
                         'WITH moved AS (DELETE FROM %I.%I WHERE as_of_date >= %L AND as_of_date < %L RETURNING *) '
                         'INSERT INTO %I.%I SELECT * FROM moved',
                         t.table_schema, v_default, v_month, v_next, t.table_schema, v_name);
-                    -- Still in the all-entities scope: validating the cloned foreign keys reads the
-                    -- referenced rows under row-level security.
+                    -- The all-entities scope is only needed for the DELETE / INSERT above, which
+                    -- move rows out of the RLS-protected DEFAULT partition. Foreign key validation
+                    -- of ATTACH PARTITION bypasses RLS (referential integrity checks always do).
                     EXECUTE format(
                         'ALTER TABLE %s ATTACH PARTITION %I.%I FOR VALUES FROM (%L) TO (%L)',
                         v_parent, t.table_schema, v_name, v_month, v_next);

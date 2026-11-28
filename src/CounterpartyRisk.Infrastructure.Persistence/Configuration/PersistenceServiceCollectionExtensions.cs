@@ -14,12 +14,15 @@ public static class PersistenceServiceCollectionExtensions
     /// docs/security/data-flow.md), with the legal entity scope interceptor (RLS) and without
     /// sensitive data logging. <see cref="ILegalEntityScope"/> defaults to the empty scope (fail
     /// closed) until the host registers its own (#9 for the API, #26 for the workers).
+    /// <paramref name="legalEntityScoped"/> is false only for contexts on tables without RLS
+    /// (dpkeys, session, audit, quartz): they get no scope and no transaction requirement.
     /// </summary>
     public static IServiceCollection AddCounterpartyRiskDbContext<TContext>(
         this IServiceCollection services,
         string? connectionString,
         bool isDevelopment,
-        Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null)
+        Action<NpgsqlDbContextOptionsBuilder>? configureNpgsql = null,
+        bool legalEntityScoped = true)
         where TContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -32,7 +35,11 @@ public static class PersistenceServiceCollectionExtensions
         services.AddDbContext<TContext>((provider, options) =>
         {
             options.UseNpgsql(hardened, npgsql => configureNpgsql?.Invoke(npgsql));
-            options.AddInterceptors(provider.GetRequiredService<LegalEntityScopeInterceptor>());
+            if (legalEntityScoped)
+            {
+                options.AddInterceptors(provider.GetRequiredService<LegalEntityScopeInterceptor>());
+            }
+
             // Never EnableSensitiveDataLogging: parameters carry amounts and LEIs (TM-TB4-05).
             options.EnableDetailedErrors(isDevelopment);
         });

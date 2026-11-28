@@ -61,7 +61,7 @@ jobs:
           # On pull_request, HEAD is the merge commit and HEAD^1 the base branch tip
           git diff --name-only HEAD^1 HEAD > changed.txt
           echo "Changed files:"; cat changed.txt
-          dotnet_re='^(src/|tests/|scripts/ci/|\.github/workflows/)|\.props$|\.slnx$|^(global\.json|dotnet-tools\.json|nuget\.config|\.editorconfig)$'
+          dotnet_re='^(src/|tests/|db/|scripts/ci/|\.github/workflows/)|\.props$|\.slnx$|^(global\.json|dotnet-tools\.json|nuget\.config|\.editorconfig)$'
           image_re='^(src/CounterpartyRisk\.Bff/|src/CounterpartyRisk\.ServiceDefaults/|web/|\.github/workflows/dotnet-ci\.yml$)|(^|/)Dockerfile$|(^|/)\.dockerignore$'
           if grep -qE "$dotnet_re" changed.txt; then dotnet=true; else dotnet=false; fi
           if grep -qE "$image_re" changed.txt; then image=true; else image=false; fi

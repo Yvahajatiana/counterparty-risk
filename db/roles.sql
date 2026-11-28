@@ -16,6 +16,13 @@
 DO $roles$
 DECLARE
     r record;
+    -- PostgreSQL 16+: only a superuser may change SUPERUSER, REPLICATION and BYPASSRLS, and
+    -- CREATEDB needs the caller to hold CREATEDB. A DBA with CREATEROLE only (managed services)
+    -- asserts what it may and verifies the rest below (fail closed).
+    is_superuser boolean := (SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user);
+    has_createdb boolean := (SELECT rolcreatedb FROM pg_catalog.pg_roles WHERE rolname = current_user);
+    drifted text;
+    service_roles text[] := '{}';
 BEGIN
     FOR r IN
         SELECT name, can_login
@@ -39,13 +46,26 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = r.name) THEN
             EXECUTE format('CREATE ROLE %I', r.name);
         END IF;
+        service_roles := service_roles || r.name;
 
         -- Re-asserted on every run so that a manual drift (BYPASSRLS, SUPERUSER...) is reverted.
         EXECUTE format(
-            'ALTER ROLE %I %s NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS',
+            'ALTER ROLE %I %s NOCREATEROLE%s%s',
             r.name,
-            CASE WHEN r.can_login THEN 'LOGIN' ELSE 'NOLOGIN' END);
+            CASE WHEN r.can_login THEN 'LOGIN' ELSE 'NOLOGIN' END,
+            CASE WHEN is_superuser OR has_createdb THEN ' NOCREATEDB' ELSE '' END,
+            CASE WHEN is_superuser THEN ' NOSUPERUSER NOREPLICATION NOBYPASSRLS' ELSE '' END);
     END LOOP;
+
+    -- Attributes the caller could not revoke: refuse to continue rather than leave a role able
+    -- to bypass RLS or replicate the database.
+    SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO drifted
+    FROM pg_catalog.pg_roles
+    WHERE rolname = ANY (service_roles)
+      AND (rolsuper OR rolreplication OR rolbypassrls OR rolcreatedb OR rolcreaterole);
+    IF drifted IS NOT NULL THEN
+        RAISE EXCEPTION 'Privileged attributes on service roles (%): a superuser must revoke them', drifted;
+    END IF;
 END
 $roles$;
 

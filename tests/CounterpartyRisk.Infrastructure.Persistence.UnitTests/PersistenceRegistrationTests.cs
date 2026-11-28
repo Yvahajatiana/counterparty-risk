@@ -27,6 +27,21 @@ public class PersistenceRegistrationTests
     }
 
     [Fact]
+    public void Context_without_rls_gets_no_scope_interceptor()
+    {
+        var services = new ServiceCollection();
+        services.AddCounterpartyRiskDbContext<SampleContext>(Local, isDevelopment: true, legalEntityScoped: false);
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        using var context = scope.ServiceProvider.GetRequiredService<SampleContext>();
+
+        var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<SampleContext>>();
+        var interceptors = options.FindExtension<Microsoft.EntityFrameworkCore.Infrastructure.CoreOptionsExtension>()?.Interceptors ?? [];
+        interceptors.ShouldNotContain(i => i is LegalEntityScopeInterceptor);
+    }
+
+    [Fact]
     public void Host_scope_registered_first_is_kept()
     {
         var services = new ServiceCollection();

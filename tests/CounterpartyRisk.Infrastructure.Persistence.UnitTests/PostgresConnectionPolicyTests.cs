@@ -40,7 +40,11 @@ public class PostgresConnectionPolicyTests
     [InlineData("postgres")]
     [InlineData("cr_owner")]
     [InlineData("CR_MIGRATOR")]
-    public void Should_Refuse_Owner_Migrator_Or_Superuser_Identity(string user)
+    [InlineData("azure_pg_admin")]
+    [InlineData("rdsadmin")]
+    [InlineData("cr_keycloak")]
+    [InlineData("dba_john")]
+    public void Should_Refuse_Any_Identity_Outside_The_Service_Roles(string user)
     {
         Should.Throw<InvalidOperationException>(() =>
             PostgresConnectionPolicy.Harden($"Host=localhost;Database=ccr;Username={user}", isDevelopment: true));

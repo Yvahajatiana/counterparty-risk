@@ -9,14 +9,21 @@ namespace CounterpartyRisk.Infrastructure.Persistence.Configuration;
 /// </summary>
 public static class PostgresConnectionPolicy
 {
-    private static readonly string[] ForbiddenApplicationUsers = ["postgres", "cr_owner", "cr_migrator"];
+    // Allow-list of the service identities of db/roles.sql: any other login (superuser, managed
+    // service admin, DBA account, owner, migrator) is refused, whatever its name.
+    private static readonly string[] ApplicationUsers =
+    [
+        "cr_reader", "cr_writer", "cr_limit_writer", "cr_governance_writer", "cr_audit_writer",
+        "cr_audit_reader", "cr_audit_verifier", "cr_api_keys", "cr_bff_keys", "cr_bff_session",
+        "cr_scheduler", "cr_partition_job",
+    ];
 
     /// <summary>Application connection: transport rules plus a least-privilege cr_* identity.</summary>
     public static string Harden(string? connectionString, bool isDevelopment)
     {
         var builder = Parse(connectionString, isDevelopment);
 
-        if (ForbiddenApplicationUsers.Contains(builder.Username, StringComparer.OrdinalIgnoreCase))
+        if (!ApplicationUsers.Contains(builder.Username, StringComparer.Ordinal))
         {
             throw new InvalidOperationException(
                 "An application connection uses a least-privilege cr_* identity, never the owner, migrator or superuser.");

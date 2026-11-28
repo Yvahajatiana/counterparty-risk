@@ -122,6 +122,36 @@ public sealed partial class MigrationTests(PostgresFixture db)
     }
 
     [Fact]
+    public async Task Roles_Script_Runs_For_A_Dba_Holding_CreateRole_Only()
+    {
+        // Managed services: the platform admin is not a superuser. It created the roles, so it
+        // holds ADMIN on them, and owns the database.
+        var secret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+        await using (var admin = await db.OpenAsync("postgres"))
+        {
+            await using var create = new NpgsqlCommand(
+                $"CREATE ROLE ccr_dba LOGIN CREATEROLE PASSWORD '{secret}'; CREATE DATABASE ccr_dba OWNER ccr_dba;", admin);
+            await create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            foreach (var role in PostgresFixture.LoginRoles.Append("cr_owner"))
+            {
+                await using var grant = new NpgsqlCommand($"GRANT {role} TO ccr_dba WITH ADMIN OPTION, INHERIT FALSE, SET FALSE", admin);
+                await grant.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+        }
+
+        var builder = new NpgsqlConnectionStringBuilder(db.ConnectionString("postgres", "ccr_dba")) { Username = "ccr_dba" };
+        builder["Password"] = secret;
+        var connectionString = builder.ConnectionString;
+        var roles = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Database", "Sql", "roles.sql"), TestContext.Current.CancellationToken);
+        await using var dba = new NpgsqlConnection(connectionString);
+        await dba.OpenAsync(TestContext.Current.CancellationToken);
+        await using var run = new NpgsqlCommand(roles, dba);
+
+        // PostgreSQL 16+ refuses NOSUPERUSER / NOBYPASSRLS / NOREPLICATION from a non-superuser:
+        // the script must skip them and only verify that no service role holds them.
+        await Should.NotThrowAsync(async () => await run.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+    }
+    [Fact]
     public async Task Partition_Registry_Refuses_Names_Longer_Than_55_Characters()
     {
         // _default / _pYYYYMM add 8 characters: 56 would exceed the 63-character identifier limit.
