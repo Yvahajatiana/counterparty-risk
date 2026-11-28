@@ -25,9 +25,11 @@ push main ──► release.yml: docker build ─► Trivy (blocking) ─► pus
 2. **Compose service**: Project → Create Service → Compose.
    - Provider: GitHub, repo `counterparty-risk`, branch `main`, compose path `./compose.dokploy.yaml`.
    - **Autodeploy: off** (the release workflow triggers deployments after the scan).
-   - Advanced → Isolated Deployments: on.
-3. **Domains**: service `bff`, container port `8080`, HTTPS on, certificate Let's Encrypt.
-4. **Environment**: empty by default. `BFF_IMAGE_TAG` is only set for a rollback (see below).
+   - Advanced → Isolated Deployments: off (the service joins `dokploy-network` itself).
+3. **Domains**: leave empty. Routing is declared by the Traefik labels of `compose.dokploy.yaml`
+   (same pattern as the other stacks of the server: HTTP → HTTPS redirect, `letsencrypt` resolver).
+4. **Environment**: `CCR_HOST=counterparty.yvadev.fr` (required). `BFF_IMAGE_TAG` is only set for a
+   rollback (see below).
 5. **API key**: Profile → API/CLI → generate a key, ideally from a dedicated Dokploy user restricted
    to this project.
 6. Copy the compose ID (visible in the service URL, `.../compose/<composeId>`).
